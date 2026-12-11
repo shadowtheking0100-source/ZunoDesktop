@@ -1,0 +1,3 @@
+- Synced splash screen & smooth pre-paint reveal transition
+- Modern close confirmation popup with system tray / quit choice & "Remember my choice"
+- Preferences panel with Close Behavior toggle and GitHub auto-updater
