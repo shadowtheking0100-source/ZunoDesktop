@@ -8,9 +8,9 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Zuno</AssemblyName>
     <RootNamespace>ZunoDesktop</RootNamespace>
-    <Version>1.0.1</Version>
-    <AssemblyVersion>1.0.1.0</AssemblyVersion>
-    <FileVersion>1.0.1.0</FileVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
     <Product>Zuno Desktop</Product>
     <Company>Zuno</Company>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
