@@ -1,0 +1,91 @@
+name: Build and Release Zuno Desktop
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read Version from ZunoDesktop.csproj
+        id: meta
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content "ZunoDesktop.csproj"
+          $ver = ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          if (-not $ver) { throw "Could not find <Version> in ZunoDesktop.csproj" }
+          $tag = "v$ver"
+          Write-Output "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Output "tag=$tag" >> $env:GITHUB_OUTPUT
+
+          $exists = $false
+          try {
+            $headers = @{ Authorization = "Bearer ${{ secrets.GITHUB_TOKEN }}"; "User-Agent" = "Zuno-CI" }
+            $null = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" -Headers $headers -ErrorAction Stop
+            $exists = $true
+          } catch {
+            $exists = $false
+          }
+          Write-Output "already_released=$exists" >> $env:GITHUB_OUTPUT
+
+      - name: Publish single-file Zuno.exe
+        if: steps.meta.outputs.already_released != 'true' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          dotnet publish ZunoDesktop.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:Version=$ver `
+            -p:AssemblyVersion="$ver.0" `
+            -p:FileVersion="$ver.0" `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o publish_out
+
+          $exe = "publish_out\Zuno.exe"
+          if (-not (Test-Path $exe)) { throw "Zuno.exe missing after publish" }
+
+          $sha = (Get-FileHash -Path $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "publish_out\Zuno.exe.sha256" -Value "$sha  Zuno.exe" -Encoding Ascii
+
+          $notes = "Performance improvements and bug fixes."
+          if (Test-Path "RELEASE_NOTES.md") {
+            $rawNotes = (Get-Content "RELEASE_NOTES.md" -Raw).Trim()
+            if ($rawNotes) { $notes = $rawNotes }
+          }
+
+          $manifest = [ordered]@{
+            version   = $ver
+            notes     = $notes
+            url       = "https://github.com/${{ github.repository }}/releases/download/v$ver/Zuno.exe"
+            sha256    = $sha
+            mandatory = $false
+          } | ConvertTo-Json -Depth 4
+          Set-Content -Path "publish_out\zuno-desktop.json" -Value $manifest -Encoding UTF8
+
+      - name: Create GitHub Release
+        if: steps.meta.outputs.already_released != 'true' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Zuno Desktop ${{ steps.meta.outputs.tag }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            publish_out/Zuno.exe
+            publish_out/Zuno.exe.sha256
+            publish_out/zuno-desktop.json

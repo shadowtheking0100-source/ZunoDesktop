@@ -1,3 +1,1 @@
-- Synced splash screen & smooth pre-paint reveal transition
-- Modern close confirmation popup with system tray / quit choice & "Remember my choice"
-- Preferences panel with Close Behavior toggle and GitHub auto-updater
+﻿Zuno Desktop v1.0.0 is out now for PC. Jump into For You, Following, Discover, Create, Activity, Messages, and Liked Clips on a crisp dark-mode desktop interface.
